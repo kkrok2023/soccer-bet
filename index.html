@@ -90,7 +90,7 @@
 <div id="app"></div>
 <script>
 const API_KEY = "e207092aa9e140b9a15db9b491333d20";
-const BASE = "https://api.football-data.org/v4";
+const BASE = "/api/proxy?path=";
 const LEAGUES = [
   { code: "PL", name: "프리미어리그" },
   { code: "PD", name: "라리가" },
@@ -161,8 +161,7 @@ async function fetchMatches() {
     const to=state.showFinished
       ? today.toISOString().slice(0,10)
       : new Date(today.getTime()+14*86400000).toISOString().slice(0,10);
-    const res=await fetch(`${BASE}/competitions/${league.code}/matches?status=${status}&dateFrom=${from}&dateTo=${to}`,
-      {headers:{"X-Auth-Token":API_KEY}});
+    const res=await fetch(`${BASE}competitions/${league.code}/matches&status=${status}&dateFrom=${from}&dateTo=${to}`);
     if(!res.ok) throw new Error(`API 오류 (${res.status})`);
     const data=await res.json();
     state.matches=data.matches||[];
