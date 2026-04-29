@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⚽ 배팅 시뮬레이터</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, sans-serif; background: #f5f5f5; }
+  #app { max-width: 480px; margin: 0 auto; background: #fff; min-height: 100vh; padding-bottom: 60px; }
+  .header { padding: 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; }
+  .title { font-size: 18px; font-weight: 600; }
+  .balance-box { background: #f5f5f5; border-radius: 8px; padding: 6px 14px; font-size: 13px; }
+  .balance-box span { font-weight: 600; color: #111; }
+  .tabs { display: flex; gap: 4px; padding: 12px 16px 0; }
+  .tab { flex: 1; padding: 8px 0; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; color: #888; }
+  .tab.active { background: #111; color: #fff; border-color: #111; font-weight: 600; }
+  .league-bar { display: flex; gap: 6px; padding: 12px 16px 0; overflow-x: auto; }
+  .league-btn { white-space: nowrap; padding: 6px 12px; font-size: 12px; border-radius: 20px; border: 1px solid #ddd; background: #fff; cursor: pointer; color: #666; }
+  .league-btn.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .toggle-bar { display: flex; gap: 8px; padding: 10px 16px; }
+  .toggle-btn { flex: 1; padding: 7px 0; font-size: 12px; border-radius: 8px; border: 1px solid #ddd; background: #fff; cursor: pointer; color: #888; }
+  .toggle-btn.active { background: #fff; border-color: #111; color: #111; font-weight: 600; }
+  .match-list { padding: 0 16px; }
+  .match-card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .match-meta { display: flex; justify-content: space-between; font-size: 11px; color: #999; margin-bottom: 6px; }
+  .match-score { font-size: 13px; font-weight: 600; color: #111; }
+  .match-teams { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .team { font-size: 13px; font-weight: 600; color: #111; flex: 1; }
+  .team.away { text-align: right; }
+  .vs { font-size: 11px; color: #bbb; margin: 0 6px; }
+  .odds-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .odds-box { flex: 1; background: #f8f8f8; border-radius: 8px; padding: 6px 0; text-align: center; border: 1px solid #eee; }
+  .odds-label { font-size: 10px; color: #999; margin-bottom: 2px; }
+  .odds-val { font-size: 13px; font-weight: 600; color: #111; }
+  .bet-btn { width: 100%; padding: 10px 0; font-size: 13px; font-weight: 600; border-radius: 8px; border: none; background: #1a73e8; color: #fff; cursor: pointer; }
+  .bet-btn.done { background: #f0f0f0; color: #999; cursor: default; }
+  .live-badge { font-size: 11px; color: #22c55e; font-weight: 600; }
+  .empty { text-align: center; color: #aaa; font-size: 13px; padding: 40px 0; }
+  .loading { text-align: center; color: #aaa; font-size: 13px; padding: 40px 0; }
+  .error { text-align: center; color: #e53e3e; font-size: 13px; padding: 40px 0; }
+  /* 배팅 내역 */
+  .bet-card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .bet-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .bet-league { font-size: 11px; color: #999; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; }
+  .badge.win { background: #dcfce7; color: #166534; }
+  .badge.lose { background: #fee2e2; color: #991b1b; }
+  .badge.pending { background: #f3f4f6; color: #666; }
+  .bet-teams { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #111; }
+  .bet-info { display: flex; justify-content: space-between; font-size: 13px; color: #666; margin-bottom: 4px; }
+  .bet-profit.pos { color: #16a34a; font-weight: 600; }
+  .bet-profit.neg { color: #dc2626; font-weight: 600; }
+  /* 통계 */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px 12px; }
+  .stat-card { background: #f8f8f8; border-radius: 10px; padding: 14px 12px; }
+  .stat-label { font-size: 11px; color: #999; margin-bottom: 4px; }
+  .stat-val { font-size: 20px; font-weight: 700; color: #111; }
+  .pnl-card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 14px; margin: 0 16px 10px; }
+  .pnl-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+  .pnl-divider { border-top: 1px solid #eee; margin: 8px 0; }
+  /* 모달 */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 100; }
+  .modal { width: 100%; max-width: 480px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px 20px 36px; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-title { font-size: 16px; font-weight: 600; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #888; }
+  .modal-teams { font-size: 14px; font-weight: 600; text-align: center; margin-bottom: 16px; color: #111; }
+  .pick-row { display: flex; gap: 8px; margin-bottom: 16px; }
+  .pick-btn { flex: 1; padding: 10px 0; border-radius: 10px; border: 1px solid #ddd; background: #f8f8f8; cursor: pointer; }
+  .pick-btn.selected { border: 2px solid #1a73e8; background: #e8f0fe; }
+  .pick-name { font-size: 11px; color: #888; margin-bottom: 2px; }
+  .pick-odds { font-size: 16px; font-weight: 700; color: #111; }
+  .pick-btn.selected .pick-name, .pick-btn.selected .pick-odds { color: #1a73e8; }
+  .amount-label { font-size: 12px; color: #999; margin-bottom: 6px; }
+  .amount-input { width: 100%; padding: 10px 12px; font-size: 15px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; }
+  .quick-btns { display: flex; gap: 6px; margin-bottom: 16px; }
+  .quick-btn { flex: 1; padding: 7px 0; font-size: 12px; border-radius: 8px; border: 1px solid #ddd; background: #f8f8f8; cursor: pointer; color: #666; }
+  .expected { background: #f8f8f8; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; margin-bottom: 14px; }
+  .expected-label { font-size: 13px; color: #888; }
+  .expected-val { font-size: 14px; font-weight: 700; color: #16a34a; }
+  .confirm-btn { width: 100%; padding: 13px 0; font-size: 15px; font-weight: 700; border-radius: 10px; border: none; background: #1a73e8; color: #fff; cursor: pointer; }
+  .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 22px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 999; white-space: nowrap; }
+  .toast.success { background: #dcfce7; color: #166534; }
+  .toast.error { background: #fee2e2; color: #991b1b; }
+  .section-pad { padding: 0 16px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const API_KEY = "e207092aa9e140b9a15db9b491333d20";
+const BASE = "https://api.football-data.org/v4";
+const LEAGUES = [
+  { code: "PL", name: "프리미어리그" },
+  { code: "PD", name: "라리가" },
+  { code: "BL1", name: "분데스리가" },
+  { code: "SA", name: "세리에A" },
+  { code: "FL1", name: "리그앙" },
+];
+const PICK_LABELS = ["홈 승", "무승부", "원정 승"];
+
+let state = {
+  tab: "matches",
+  leagueIdx: 0,
+  showFinished: false,
+  matches: [],
+  loading: false,
+  error: null,
+  bets: JSON.parse(localStorage.getItem("bets") || "[]"),
+  balance: parseInt(localStorage.getItem("balance") || "100000"),
+  betModal: null,
+  betPick: null,
+  betAmount: 5000,
+  toast: null,
+};
+
+function saveBets() {
+  localStorage.setItem("bets", JSON.stringify(state.bets));
+  localStorage.setItem("balance", String(state.balance));
+}
+
+function calcOdds(h, a) {
+  const diff = (a||10)-(h||10);
+  return [
+    Math.max(1.1, Math.min(9.0, +(1.8+diff*0.05).toFixed(2))),
+    3.30,
+    Math.max(1.1, Math.min(9.0, +(2.2-diff*0.05).toFixed(2))),
+  ];
+}
+
+function getResult(score) {
+  if (!score?.fullTime) return null;
+  const h=score.fullTime.home, a=score.fullTime.away;
+  if (h==null||a==null) return null;
+  return h>a?0:h===a?1:2;
+}
+
+function formatDate(utc) {
+  if (!utc) return "";
+  const d=new Date(utc);
+  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+}
+
+function showToast(msg, type="success") {
+  state.toast = {msg, type};
+  render();
+  setTimeout(() => { state.toast=null; render(); }, 2500);
+}
+
+async function fetchMatches() {
+  state.loading=true; state.error=null; state.matches=[];
+  render();
+  try {
+    const league=LEAGUES[state.leagueIdx];
+    const status=state.showFinished?"FINISHED":"SCHEDULED,TIMED,IN_PLAY,LIVE,PAUSED";
+    const today=new Date();
+    const from=state.showFinished
+      ? new Date(today-7*86400000).toISOString().slice(0,10)
+      : today.toISOString().slice(0,10);
+    const to=state.showFinished
+      ? today.toISOString().slice(0,10)
+      : new Date(today.getTime()+14*86400000).toISOString().slice(0,10);
+    const res=await fetch(`${BASE}/competitions/${league.code}/matches?status=${status}&dateFrom=${from}&dateTo=${to}`,
+      {headers:{"X-Auth-Token":API_KEY}});
+    if(!res.ok) throw new Error(`API 오류 (${res.status})`);
+    const data=await res.json();
+    state.matches=data.matches||[];
+  } catch(e) { state.error=e.message; }
+  state.loading=false; render();
+}
+
+function placeBet() {
+  if(state.betPick===null){showToast("예측을 선택해주세요","error");return;}
+  if(state.betAmount<1000){showToast("최소 1,000원 이상","error");return;}
+  if(state.betAmount>state.balance){showToast("잔액이 부족합니다","error");return;}
+  const m=state.betModal;
+  if(state.bets.find(b=>b.matchId===m.id)){showToast("이미 배팅한 경기입니다","error");return;}
+  const odds=calcOdds(m.homeTeam?.rank,m.awayTeam?.rank);
+  const result=getResult(m.score);
+  const outcome=result===null?"pending":result===state.betPick?"win":"lose";
+  const payout=outcome==="win"?Math.round(state.betAmount*odds[state.betPick]):0;
+  const newBet={
+    id:Date.now(),matchId:m.id,
+    home:m.homeTeam?.shortName||m.homeTeam?.name,
+    away:m.awayTeam?.shortName||m.awayTeam?.name,
+    leagueName:LEAGUES[state.leagueIdx].name,
+    date:m.utcDate?.slice(0,10),
+    pick:state.betPick,odds:odds[state.betPick],
+    amount:state.betAmount,result:outcome,payout,
+  };
+  state.bets=[newBet,...state.bets];
+  state.balance-=state.betAmount;
+  if(outcome==="win") state.balance+=payout;
+  state.betModal=null;
+  saveBets(); render();
+  showToast(outcome==="win"?`적중! +${(payout-state.betAmount).toLocaleString()}원`:outcome==="lose"?"미적중 처리됨":"배팅 완료!");
+}
+
+function render() {
+  const s=state;
+  const wins=s.bets.filter(b=>b.result==="win").length;
+  const losses=s.bets.filter(b=>b.result==="lose").length;
+  const totalBet=s.bets.reduce((a,b)=>a+b.amount,0);
+  const totalReturn=s.bets.filter(b=>b.result==="win").reduce((a,b)=>a+b.payout,0);
+
+  let html=`
+  ${s.toast?`<div class="toast ${s.toast.type}">${s.toast.msg}</div>`:""}
+  <div class="header">
+    <span class="title">⚽ 배팅 시뮬레이터</span>
+    <div class="balance-box">잔액 <span>${s.balance.toLocaleString()}원</span></div>
+  </div>
+  <div class="tabs">
+    ${[["matches","경기 목록"],["bets","내 배팅"],["stats","통계"]].map(([k,v])=>`
+      <button class="tab ${s.tab===k?"active":""}" onclick="setTab('${k}')">${v}</button>`).join("")}
+  </div>`;
+
+  if(s.tab==="matches"){
+    html+=`<div class="league-bar">
+      ${LEAGUES.map((l,i)=>`<button class="league-btn ${s.leagueIdx===i?"active":""}" onclick="setLeague(${i})">${l.name}</button>`).join("")}
+    </div>
+    <div class="toggle-bar">
+      <button class="toggle-btn ${!s.showFinished?"active":""}" onclick="setFinished(false)">예정 경기</button>
+      <button class="toggle-btn ${s.showFinished?"active":""}" onclick="setFinished(true)">종료된 경기</button>
+    </div>
+    <div class="match-list">`;
+    if(s.loading) html+=`<div class="loading">불러오는 중...</div>`;
+    else if(s.error) html+=`<div class="error">${s.error}<br><button onclick="fetchMatches()" style="margin-top:10px;padding:6px 16px;border-radius:8px;border:1px solid #ddd;cursor:pointer;">다시 시도</button></div>`;
+    else if(!s.matches.length) html+=`<div class="empty">경기가 없습니다</div>`;
+    else s.matches.forEach(m=>{
+      const odds=calcOdds(m.homeTeam?.rank,m.awayTeam?.rank);
+      const ab=s.bets.find(b=>b.matchId===m.id);
+      const fin=m.status==="FINISHED";
+      const sc=m.score?.fullTime;
+      html+=`<div class="match-card">
+        <div class="match-meta">
+          <span>${formatDate(m.utcDate)}</span>
+          ${fin&&sc?`<span class="match-score">${sc.home} : ${sc.away}</span>`:""}
+          ${m.status==="IN_PLAY"?`<span class="live-badge">진행중</span>`:""}
+        </div>
+        <div class="match-teams">
+          <span class="team">${m.homeTeam?.shortName||m.homeTeam?.name||""}</span>
+          <span class="vs">vs</span>
+          <span class="team away">${m.awayTeam?.shortName||m.awayTeam?.name||""}</span>
+        </div>
+        <div class="odds-row">
+          ${odds.map((o,i)=>`<div class="odds-box"><div class="odds-label">${PICK_LABELS[i]}</div><div class="odds-val">${o.toFixed(2)}</div></div>`).join("")}
+        </div>
+        ${!fin?`<button class="bet-btn ${ab?"done":""}" onclick="${ab?"":`openBet(${m.id})`}">${ab?`배팅완료 (${PICK_LABELS[ab.pick]})`:"배팅하기"}</button>`:""}
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  else if(s.tab==="bets"){
+    html+=`<div class="section-pad" style="padding-top:12px;">`;
+    if(!s.bets.length) html+=`<div class="empty">배팅 내역이 없습니다</div>`;
+    else s.bets.forEach(b=>{
+      html+=`<div class="bet-card">
+        <div class="bet-top">
+          <span class="bet-league">${b.leagueName} · ${b.date}</span>
+          <span class="badge ${b.result}">${b.result==="win"?"적중":b.result==="lose"?"미적중":"대기중"}</span>
+        </div>
+        <div class="bet-teams">${b.home} vs ${b.away}</div>
+        <div class="bet-info"><span>예측: <b>${PICK_LABELS[b.pick]}</b></span><span>배당: <b>${b.odds.toFixed(2)}</b></span></div>
+        <div class="bet-info">
+          <span>배팅: <b>${b.amount.toLocaleString()}원</b></span>
+          ${b.result==="win"?`<span class="bet-profit pos">+${(b.payout-b.amount).toLocaleString()}원</span>`:""}
+          ${b.result==="lose"?`<span class="bet-profit neg">-${b.amount.toLocaleString()}원</span>`:""}
+        </div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  else if(s.tab==="stats"){
+    html+=`<div style="padding-top:12px;">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">총 배팅</div><div class="stat-val">${s.bets.length}건</div></div>
+      <div class="stat-card"><div class="stat-label">적중률</div><div class="stat-val">${s.bets.length?Math.round(wins/(wins+losses||1)*100)+"%":"-"}</div></div>
+      <div class="stat-card"><div class="stat-label">총 배팅액</div><div class="stat-val">${totalBet.toLocaleString()}</div></div>
+      <div class="stat-card"><div class="stat-label">총 환수액</div><div class="stat-val">${totalReturn.toLocaleString()}</div></div>
+    </div>
+    <div class="pnl-card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:12px;">손익 현황</div>
+      <div class="pnl-row"><span style="color:#888">적중</span><span style="color:#16a34a;font-weight:600">${wins}건</span></div>
+      <div class="pnl-row"><span style="color:#888">미적중</span><span style="color:#dc2626;font-weight:600">${losses}건</span></div>
+      <div class="pnl-row"><span style="color:#888">대기중</span><span style="color:#888">${s.bets.filter(b=>b.result==="pending").length}건</span></div>
+      <div class="pnl-divider"></div>
+      <div class="pnl-row"><span style="color:#888">순손익</span><span style="font-weight:700;color:${totalReturn-totalBet>=0?"#16a34a":"#dc2626"}">${totalReturn-totalBet>=0?"+":""}${(totalReturn-totalBet).toLocaleString()}원</span></div>
+    </div>
+    <div class="pnl-card">
+      <div style="font-size:13px;font-weight:600;margin-bottom:6px;">잔액</div>
+      <div style="font-size:26px;font-weight:700;color:#111;margin-bottom:4px;">${s.balance.toLocaleString()}원</div>
+      <div style="font-size:12px;color:#999;">초기 100,000원 대비 ${s.balance>=100000?"+":""}${(s.balance-100000).toLocaleString()}원</div>
+    </div></div>`;
+  }
+
+  // 배팅 모달
+  if(s.betModal){
+    const m=s.betModal;
+    const odds=calcOdds(m.homeTeam?.rank,m.awayTeam?.rank);
+    html+=`<div class="modal-overlay" onclick="closeBet(event)">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">배팅 선택</span>
+          <button class="modal-close" onclick="state.betModal=null;render()">×</button>
+        </div>
+        <div class="modal-teams">${m.homeTeam?.shortName||m.homeTeam?.name} vs ${m.awayTeam?.shortName||m.awayTeam?.name}</div>
+        <div class="pick-row">
+          ${odds.map((o,i)=>`<button class="pick-btn ${s.betPick===i?"selected":""}" onclick="setPick(${i})">
+            <div class="pick-name">${PICK_LABELS[i]}</div>
+            <div class="pick-odds">${o.toFixed(2)}</div>
+          </button>`).join("")}
+        </div>
+        <div class="amount-label">배팅 금액</div>
+        <input class="amount-input" type="number" value="${s.betAmount}" oninput="state.betAmount=Math.max(0,parseInt(this.value)||0);render()" />
+        <div class="quick-btns">
+          ${[5000,10000,30000,50000].map(v=>`<button class="quick-btn" onclick="state.betAmount=${v};render()">${(v/1000).toFixed(0)}천</button>`).join("")}
+        </div>
+        ${s.betPick!==null?`<div class="expected"><span class="expected-label">예상 적중금</span><span class="expected-val">${Math.round(s.betAmount*odds[s.betPick]).toLocaleString()}원</span></div>`:""}
+        <button class="confirm-btn" onclick="placeBet()">배팅 확정</button>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById("app").innerHTML=html;
+}
+
+function setTab(t){state.tab=t;render();}
+function setLeague(i){state.leagueIdx=i;fetchMatches();}
+function setFinished(f){state.showFinished=f;fetchMatches();}
+function setPick(i){state.betPick=i;render();}
+function openBet(id){
+  state.betModal=state.matches.find(m=>m.id===id);
+  state.betPick=null; state.betAmount=5000; render();
+}
+function closeBet(e){if(e.target===e.currentTarget){state.betModal=null;render();}}
+
+fetchMatches();
+</script>
+</body>
+</html>
